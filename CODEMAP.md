@@ -8,7 +8,7 @@
 
 ## 规模
 
-9 个模块 · 1381 行 · 16 条模块间依赖 · 2 个测试文件 1000 行 / 57 个用例
+9 个模块 · 1400 行 · 16 条模块间依赖 · 2 个测试文件 1000 行 / 57 个用例
 
 ## 架构速览
 
@@ -30,29 +30,29 @@ agent ──┬──▶ compaction ──▶ errors        HUBS（被依赖最�
 
 | # | 功能 | 入口 |
 | --- | --- | --- |
-| [F01](docs/code-map/F01.md) | 启动配置加载与校验 | `agent.py:load_config():90` |
-| [F02](docs/code-map/F02.md) | 系统提示词组装与每轮阶段重建 | `agent.py:main():328` |
-| [F03](docs/code-map/F03.md) | 命令行 REPL 交互与退出 | `agent.py:main():328` |
-| [F04](docs/code-map/F04.md) | 单轮编排：工具循环 + 压缩接线 | `agent.py:run_agent_turn():275` |
-| [F05](docs/code-map/F05.md) | 模型调用唯一出口与流式聚合 | `agent.py:call_model():192` |
-| [F06](docs/code-map/F06.md) | 历史摘要调用（压缩专用，无工具） | `agent.py:summarize():265` |
-| [F07](docs/code-map/F07.md) | 研发阶段自动判定 | `stages.py:detect_state():142` |
-| [F08](docs/code-map/F08.md) | 阶段指令生成与按需下发 | `stages.py:stage_instruction():185` |
+| [F01](docs/code-map/F01.md) | 启动配置加载与校验 | `agent.py:load_config():93` |
+| [F02](docs/code-map/F02.md) | 系统提示词组装与每轮阶段重建 | `agent.py:main():332` |
+| [F03](docs/code-map/F03.md) | 命令行 REPL 交互与退出 | `agent.py:main():332` |
+| [F04](docs/code-map/F04.md) | 单轮编排：工具循环 + 压缩接线 | `agent.py:run_agent_turn():278` |
+| [F05](docs/code-map/F05.md) | 模型调用唯一出口与流式聚合 | `agent.py:call_model():195` |
+| [F06](docs/code-map/F06.md) | 历史摘要调用（压缩专用，无工具） | `agent.py:summarize():268` |
+| [F07](docs/code-map/F07.md) | 研发阶段自动判定 | `stages.py:detect_state():144` |
+| [F08](docs/code-map/F08.md) | 阶段指令生成与按需下发 | `stages.py:stage_instruction():187` |
 | [F09](docs/code-map/F09.md) | 有上限工具循环与事务提交 | `loop.py:run_turn():32` |
-| [F10](docs/code-map/F10.md) | 受限文件读取 | `tools.py:read_file():169` |
-| [F11](docs/code-map/F11.md) | 受限文件写入（memory.md 追加语义） | `tools.py:write_file():186` |
-| [F12](docs/code-map/F12.md) | 只读命令白名单（ls / python-version） | `tools.py:run_command():216` |
-| [F13](docs/code-map/F13.md) | 路径穿越与链接攻击防御 | `tools.py:_safe_path():130` |
+| [F10](docs/code-map/F10.md) | 受限文件读取 | `tools.py:read_file():174` |
+| [F11](docs/code-map/F11.md) | 受限文件写入（memory.md 追加语义） | `tools.py:write_file():191` |
+| [F12](docs/code-map/F12.md) | 只读命令白名单（ls / python-version） | `tools.py:run_command():221` |
+| [F13](docs/code-map/F13.md) | 路径穿越与链接攻击防御 | `tools.py:_safe_path():131` |
 | [F14](docs/code-map/F14.md) | skill 元数据索引与按需加载 | `skills_loader.py:SkillsLoader():29` |
 | [F15](docs/code-map/F15.md) | token 估算与历史压缩 | `compaction.py:compact_history():40` |
 | [F16](docs/code-map/F16.md) | 模型用量记账与会话汇总 | `costs.py:TokenMeter():14` |
-| [F17](docs/code-map/F17.md) | 工具输出截断（上下文保护） | `tools.py:truncate_tool_output():52` |
-| [F18](docs/code-map/F18.md) | 按需求名分组的阶段判定与评审门 | `stages.py:detect_state():142` |
-| [F19](docs/code-map/F19.md) | 静态语法校验（不执行代码） | `tools.py:check_syntax():235` |
-| [F20](docs/code-map/F20.md) | 可选的白名单子进程执行 | `exec_tools.py:ExecTools():41` |
-| [F21](docs/code-map/F21.md) | 记忆增长治理（落盘与注入双上限） | `agent.py:trim_memory_for_prompt():140` |
-| [F22](docs/code-map/F22.md) | 流式输出、建连重试与错误分流 | `agent.py:StreamPrinter():161` |
-| [F23](docs/code-map/F23.md) | REPL 命令（/help /approve /stage） | `agent.py:_approve():307` |
+| [F17](docs/code-map/F17.md) | 工具输出截断（上下文保护） | `tools.py:truncate_tool_output():53` |
+| [F18](docs/code-map/F18.md) | 按需求名分组的阶段判定与评审门 | `stages.py:detect_state():144` |
+| [F19](docs/code-map/F19.md) | 静态语法校验（不执行代码） | `tools.py:check_syntax():240` |
+| [F20](docs/code-map/F20.md) | 可选的白名单子进程执行 | `exec_tools.py:ExecTools():43` |
+| [F21](docs/code-map/F21.md) | 记忆增长治理（落盘与注入双上限） | `agent.py:trim_memory_for_prompt():143` |
+| [F22](docs/code-map/F22.md) | 流式输出、建连重试与错误分流 | `agent.py:StreamPrinter():164` |
+| [F23](docs/code-map/F23.md) | REPL 命令（/help /approve /stage） | `agent.py:_approve():311` |
 
 ## 文件 → 功能映射
 

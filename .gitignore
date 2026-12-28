@@ -15,8 +15,9 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 
-# 外发文章草稿，不入库
+# 外发文章草稿与配图，不入库
 drafts/
+docs/visuals/
 
 # 本地工具产物
 .zread/
@@ -24,3 +25,8 @@ drafts/
 
 # macOS
 .DS_Store
+
+# 用户本地工作流产物，与项目无关
+.trae/
+articles/
+.workbuddy/
