@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff
+
+      - name: 离线回归测试
+        # 全部用临时目录和模拟模型，不需要 API key，也不访问网络。
+        run: python -m unittest discover -p 'test_*.py' -v
+
+      - name: 代码检查
+        run: ruff check .
+
+      - name: 确认密钥文件未被提交
+        run: |
+          if git ls-files --error-unmatch config.yaml 2>/dev/null; then
+            echo "::error::config.yaml 被提交进了仓库，它可能包含真实密钥"
+            exit 1
+          fi

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<!-- status: approved -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>待办清单程序 - 交互与页面原型</title>
+<style>
+  :root {
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --bg: #f3f4f6;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --danger: #dc2626;
+    --success: #16a34a;
+    --done-bg: #f9fafb;
+    --shadow: 0 10px 25px rgba(0, 0, 0, .08);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  /* ===== 设计说明横幅（仅原型展示，非最终产品界面） ===== */
+  .design-banner {
+    background: #111827;
+    color: #e5e7eb;
+    padding: 14px 20px;
+    font-size: 13px;
+  }
+  .design-banner .inner {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .design-banner strong { color: #a5b4fc; }
+  .design-banner ul { margin: 6px 0 0; padding-left: 18px; }
+  .design-banner li { margin: 2px 0; }
+
+  /* ===== 应用卡片 ===== */
+  .app {
+    max-width: 720px;
+    margin: 40px auto;
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .app-header {
+    padding: 28px 28px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .app-header h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: .5px;
+  }
+  .app-header p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* 输入区 */
+  .input-row {
+    display: flex;
+    gap: 10px;
+    padding: 22px 28px;
+  }
+  .input-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 14px;
+    font-size: 15px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .input-row input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, .15);
+  }
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 15px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, opacity .15s;
+  }
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .hint {
+    padding: 0 28px 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* 筛选与统计区 */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 28px 16px;
+    flex-wrap: wrap;
+  }
+  .filters { display: flex; gap: 6px; }
+  .filter-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .filter-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .stats { font-size: 13px; color: var(--muted); }
+  .stats b { color: var(--text); }
+
+  /* 列表区 */
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0 28px 28px;
+  }
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    background: #fff;
+    transition: background .15s, border-color .15s;
+  }
+  .todo-item:hover { border-color: #c7d2fe; }
+  .todo-item.done {
+    background: var(--done-bg);
+  }
+  .todo-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    flex: 0 0 auto;
+    accent-color: var(--primary);
+  }
+  .todo-text {
+    flex: 1;
+    font-size: 15px;
+    word-break: break-word;
+  }
+  .todo-item.done .todo-text {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .todo-actions {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+  .icon-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .icon-btn.delete:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* 编辑态输入框 */
+  .edit-input {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 15px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    outline: none;
+    min-width: 0;
+  }
+
+  /* 空状态 */
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 48px 20px;
+  }
+  .empty .emoji { font-size: 40px; display: block; margin-bottom: 10px; }
+  .empty p { margin: 4px 0; font-size: 14px; }
+
+  /* 原型底部交互说明 */
+  .proto-note {
+    border-top: 1px dashed var(--border);
+    padding: 18px 28px 24px;
+    font-size: 13px;
+    color: var(--muted);
+    background: #fafafa;
+  }
+  .proto-note h3 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+  .proto-note ul { margin: 0; padding-left: 18px; }
+  .proto-note li { margin: 3px 0; }
+
+  /* 移动端适配 */
+  @media (max-width: 520px) {
+    .app { margin: 16px 12px; }
+    .app-header, .input-row, .toolbar, .list, .proto-note { padding-left: 18px; padding-right: 18px; }
+    .app-header h1 { font-size: 22px; }
+    .input-row { flex-direction: column; }
+    .input-row .btn { width: 100%; }
+    .toolbar { flex-direction: column; align-items: flex-start; }
+    .icon-btn { padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 设计说明横幅：告诉读者这是设计原型，而非最终产品代码 -->
+<div class="design-banner">
+  <div class="inner">
+    <strong>交互与页面原型 · 待办清单程序</strong>（对应 <code>待办清单程序.prd.md</code>）
+    <ul>
+      <li>本页用于讨论页面布局与交互，含示例数据与轻量交互演示；非最终实现。</li>
+      <li>覆盖：新增 / 查看 / 完成切换 / 编辑 / 删除 / 筛选 / 统计 / 空状态。</li>
+      <li>可点击“全部 / 未完成 / 已完成”与勾选框、编辑、删除按钮体验流程。</li>
+    </ul>
+  </div>
+</div>
+
+<main class="app">
+  <header class="app-header">
+    <h1>我的待办</h1>
+    <p>简单记录、专注完成 —— 你的每一件小事都值得被记住。</p>
+  </header>
+
+  <!-- 输入区 -->
+  <section class="input-row" aria-label="新增待办">
+    <input id="newTodo" type="text" placeholder="输入一个新的待办事项…" maxlength="200" />
+    <button class="btn btn-primary" id="addBtn">添加</button>
+  </section>
+  <div class="hint">提示：输入内容后点击“添加”或按回车键即可新增；空白内容不会被添加。</div>
+
+  <!-- 筛选与统计区 -->
+  <section class="toolbar">
+    <div class="filters" role="tablist" aria-label="状态筛选">
+      <button class="filter-btn active" data-filter="all">全部</button>
+      <button class="filter-btn" data-filter="active">未完成</button>
+      <button class="filter-btn" data-filter="done">已完成</button>
+    </div>
+    <div class="stats" id="statsBar"></div>
+  </section>
+
+  <!-- 列表区 -->
+  <ul class="list" id="todoList"></ul>
+
+  <!-- 原型底部交互说明 -->
+  <footer class="proto-note">
+    <h3>原型交互说明（供讨论）</h3>
+    <ul>
+      <li>新增：输入框回车或点击“添加”，新增项默认为未完成，出现在列表顶部。</li>
+      <li>完成切换：勾选/取消勾选，已完成项显示删除线并置灰；统计与筛选同步更新。</li>
+      <li>编辑：点击“编辑”进入行内输入框，回车或“保存”提交，空白内容不保存。</li>
+      <li>删除：点击“删除”即时移除该项，无二次确认（依 PRD 默认决策）。</li>
+      <li>筛选：全部 / 未完成 / 已完成；无结果显示空状态提示。</li>
+      <li>持久化：最终实现使用浏览器本地存储，刷新后数据保留（本原型仅内存演示）。</li>
+      <li>移动端：窄屏下输入区改为纵向堆叠、按钮撑满，保证可点击面积。</li>
+    </ul>
+  </footer>
+</main>
+
+<script>
+  // ===== 示例数据（仅用于原型展示） =====
+  let todos = [
+    { id: 1, text: "完成产品需求文档（PRD）", done: true },
+    { id: 2, text: "整理待办清单页面原型", done: false },
+    { id: 3, text: "和团队评审交互方案", done: false },
+    { id: 4, text: "准备下周的项目周会材料", done: false }
+  ];
+  let nextId = 5;
+  let currentFilter = "all";
+
+  const listEl = document.getElementById("todoList");
+  const statsEl = document.getElementById("statsBar");
+  const newTodoEl = document.getElementById("newTodo");
+  const addBtn = document.getElementById("addBtn");
+
+  function visibleTodos() {
+    if (currentFilter === "active") return todos.filter(t => !t.done);
+    if (currentFilter === "done") return todos.filter(t => t.done);
+    return todos;
+  }
+
+  function renderStats() {
+    const total = todos.length;
+    const done = todos.filter(t => t.done).length;
+    const active = total - done;
+    statsEl.innerHTML = `共 <b>${total}</b> 项 · 未完成 <b>${active}</b> · 已完成 <b>${done}</b>`;
+  }
+
+  function render() {
+    renderStats();
+    const items = visibleTodos();
+    listEl.innerHTML = "";
+
+    if (items.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "empty";
+      const msg = todos.length === 0
+        ? "还没有待办事项，先添加一条吧！"
+        : (currentFilter === "active" ? "没有未完成的待办，真棒！" : "还没有已完成的待办。");
+      empty.innerHTML = `<span class="emoji">📝</span><p>${msg}</p>`;
+      listEl.appendChild(empty);
+      return;
+    }
+
+    items.forEach(todo => {
+      const li = document.createElement("li");
+      li.className = "todo-item" + (todo.done ? " done" : "");
+      li.dataset.id = todo.id;
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = todo.done;
+      cb.addEventListener("change", () => {
+        todo.done = cb.checked;
+        render();
+      });
+
+      const text = document.createElement("span");
+      text.className = "todo-text";
+      text.textContent = todo.text;
+
+      const actions = document.createElement("div");
+      actions.className = "todo-actions";
+
+      const editBtn = document.createElement("button");
+      editBtn.className = "icon-btn";
+      editBtn.textContent = "编辑";
+      editBtn.addEventListener("click", () => startEdit(li, todo));
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "icon-btn delete";
+      delBtn.textContent = "删除";
+      delBtn.addEventListener("click", () => {
+        todos = todos.filter(t => t.id !== todo.id);
+        render();
+      });
+
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+      li.appendChild(cb);
+      li.appendChild(text);
+      li.appendChild(actions);
+      listEl.appendChild(li);
+    });
+  }
+
+  function startEdit(li, todo) {
+    const textEl = li.querySelector(".todo-text");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "edit-input";
+    input.value = todo.text;
+    textEl.replaceWith(input);
+    input.focus();
+    input.select();
+
+    function commit() {
+      const value = input.value.trim();
+      if (value) {
+        todo.text = value;
+        render();
+      } else {
+        // 空内容不保存，恢复原样
+        render();
+      }
+    }
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") commit();
+      if (e.key === "Escape") render();
+    });
+    input.addEventListener("blur", commit, { once: true });
+  }
+
+  function addTodo() {
+    const value = newTodoEl.value.trim();
+    if (!value) return;
+    todos.unshift({ id: nextId++, text: value, done: false });
+    newTodoEl.value = "";
+    // 新增后切回“全部”，确保新项可见
+    setFilter("all");
+    render();
+  }
+
+  function setFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.filter === filter);
+    });
+  }
+
+  addBtn.addEventListener("click", addTodo);
+  newTodoEl.addEventListener("keydown", e => {
+    if (e.key === "Enter") addTodo();
+  });
+  document.querySelectorAll(".filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      setFilter(btn.dataset.filter);
+      render();
+    });
+  });
+
+  render();
+</script>
+</body>
+</html>

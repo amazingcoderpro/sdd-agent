@@ -1,0 +1,22 @@
+# 含真实密钥，永远不要提交
+config.yaml
+
+# 运行时工作目录（示例产物见 examples/）
+workspace/
+workspace1/
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# 本地工具产物
+.zread/
+.archify/
+
+# macOS
+.DS_Store

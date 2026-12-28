@@ -1,0 +1,27 @@
+[project]
+name = "sdd-agent"
+version = "5.0.0"
+description = "命令行 SDD（规范驱动开发）Agent：工件驱动阶段、受限工具、评审门与验证闭环"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = ["openai>=1.40", "PyYAML>=6.0"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# E501：工具 schema 是单行 JSON 字面量，拆行反而更难核对。
+# B011：项目用 assert 的地方都在测试里。
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+# 沿用项目原有风格：import 块之后统一空两行。
+lines-after-imports = 2
+known-first-party = ["agent", "compaction", "costs", "errors", "exec_tools", "loop", "skills_loader", "stages", "tools"]
+
+[tool.ruff.lint.per-file-ignores]
+# 测试需要访问 _safe_path / _arguments 这类受保护成员来验证边界。
+"test_*.py" = ["SLF001"]

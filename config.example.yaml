@@ -1,0 +1,31 @@
+# 复制为 config.yaml 后填写自己的密钥。config.yaml 已被 .gitignore 忽略。
+# 任何 OpenAI 兼容的 Chat Completions 服务都可以，只要支持流式 tool calling。
+
+base_url: "https://api.openai.com/v1"
+api_key: "请填写你的 API Key"
+model: "gpt-4o-mini"
+
+# 单轮对话内最多调用模型多少次（工具循环的熔断上限）。
+max_rounds: 15
+
+# 工件和代码的落盘目录，必须是项目内的相对目录，不能是项目根。
+workspace_dir: "workspace"
+
+# 估算 token 超过该阈值时压缩较早的历史。
+compact_threshold: 30000
+
+# 建连失败时的重试次数（0..2）。只重试建立连接，流一旦开始就不重来。
+max_retries: 2
+
+# 评审门：开启后工件落盘不等于通过，需要在命令行执行 /approve 才进入下一阶段。
+require_approval: true
+
+# 代码执行开关。关闭时（默认）只有纯 Python 的 check_syntax 静态校验，
+# 不会启动任何子进程；开启后额外提供 run_script / run_tests。
+# 子进程受 cwd、超时、最小环境变量和「无 shell」约束，但**不保证网络隔离**，
+# 请只在信任工作目录内容时开启。详见 README「工具循环与安全边界」。
+allow_exec: false
+exec_timeout: 30
+
+# 使用公司内部网关的用户，把 base_url 换成网关地址、model 换成网关上的模型名即可，
+# 其余配置项不变。

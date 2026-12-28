@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>待办清单程序</title>
+<style>
+  :root {
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --bg: #f3f4f6;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --danger: #dc2626;
+    --success: #16a34a;
+    --done-bg: #f9fafb;
+    --warning-bg: #fef3c7;
+    --warning-text: #92400e;
+    --warning-border: #fde68a;
+    --shadow: 0 10px 25px rgba(0, 0, 0, .08);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  /* ===== 应用卡片 ===== */
+  .app {
+    max-width: 720px;
+    margin: 40px auto;
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .app-header {
+    padding: 28px 28px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .app-header h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: .5px;
+  }
+  .app-header p {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* 输入区 */
+  .input-row {
+    display: flex;
+    gap: 10px;
+    padding: 22px 28px 14px;
+  }
+  .input-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 14px;
+    font-size: 15px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .input-row input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, .15);
+  }
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 15px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, opacity .15s;
+  }
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .hint {
+    padding: 0 28px 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* 存储不可用提示 */
+  .storage-tip {
+    margin: 0 28px 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--warning-border);
+    border-radius: 10px;
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    font-size: 13px;
+  }
+
+  /* 筛选与统计区 */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 28px 16px;
+    flex-wrap: wrap;
+  }
+  .filters { display: flex; gap: 6px; }
+  .filter-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .filter-btn:hover { border-color: #c7d2fe; color: var(--primary); }
+  .filter-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .stats { font-size: 13px; color: var(--muted); }
+
+  /* 列表区 */
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0 28px 28px;
+  }
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    background: #fff;
+    transition: background .15s, border-color .15s;
+  }
+  .todo-item:hover { border-color: #c7d2fe; }
+  .todo-item.done {
+    background: var(--done-bg);
+  }
+  .todo-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    flex: 0 0 auto;
+    accent-color: var(--primary);
+  }
+  .todo-item input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    opacity: .6;
+  }
+  .todo-text {
+    flex: 1;
+    font-size: 15px;
+    word-break: break-word;
+  }
+  .todo-item.done .todo-text {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .todo-actions {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+  .icon-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--muted);
+    white-space: nowrap;
+    transition: border-color .15s, color .15s;
+  }
+  .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .icon-btn.delete:hover { border-color: var(--danger); color: var(--danger); }
+
+  .btn:focus-visible,
+  .filter-btn:focus-visible,
+  .icon-btn:focus-visible,
+  .input-row input:focus-visible,
+  .edit-input:focus-visible,
+  .todo-item input[type="checkbox"]:focus-visible {
+    outline: 3px solid rgba(79, 70, 229, .25);
+    outline-offset: 2px;
+  }
+
+  /* 编辑态输入框 */
+  .edit-input {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 15px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    outline: none;
+    min-width: 0;
+  }
+
+  /* 空状态 */
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 48px 20px;
+  }
+  .empty .emoji { font-size: 40px; display: block; margin-bottom: 10px; }
+  .empty p { margin: 4px 0; font-size: 14px; }
+
+  /* 移动端适配 */
+  @media (max-width: 520px) {
+    .app { margin: 16px 12px; }
+    .app-header, .input-row, .toolbar, .list { padding-left: 18px; padding-right: 18px; }
+    .storage-tip { margin-left: 18px; margin-right: 18px; }
+    .app-header h1 { font-size: 22px; }
+    .input-row { flex-direction: column; padding-top: 18px; }
+    .input-row .btn { width: 100%; }
+    .hint { padding-left: 18px; padding-right: 18px; }
+    .toolbar { flex-direction: column; align-items: flex-start; }
+    .todo-item { align-items: flex-start; flex-wrap: wrap; }
+    .todo-text, .edit-input { flex-basis: calc(100% - 30px); }
+    .todo-actions { margin-left: 30px; }
+    .icon-btn { padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="app-header">
+    <h1>我的待办</h1>
+    <p>简单记录、专注完成 —— 你的每一件小事都值得被记住。</p>
+  </header>
+
+  <!-- 输入区 -->
+  <section class="input-row" aria-label="新增待办">
+    <input id="newTodo" type="text" placeholder="输入一个新的待办事项…" maxlength="200" autocomplete="off" />
+    <button class="btn btn-primary" id="addBtn" type="button">添加</button>
+  </section>
+
+  <!-- 本地存储异常提示 -->
+  <div id="storageTip" class="storage-tip" role="alert" hidden></div>
+
+  <div class="hint">提示：输入内容后点击“添加”或按回车键即可新增；空白内容不会被添加。</div>
+
+  <!-- 筛选与统计区 -->
+  <section class="toolbar">
+    <div class="filters" id="filters" role="tablist" aria-label="状态筛选">
+      <button class="filter-btn active" type="button" data-filter="all" aria-selected="true">全部</button>
+      <button class="filter-btn" type="button" data-filter="active" aria-selected="false">未完成</button>
+      <button class="filter-btn" type="button" data-filter="done" aria-selected="false">已完成</button>
+    </div>
+    <div class="stats" id="statsBar" aria-live="polite"></div>
+  </section>
+
+  <!-- 列表区 -->
+  <ul class="list" id="todoList" aria-label="待办列表"></ul>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // ===== 常量与工具 =====
+  const STORAGE_KEY = 'todo-app.v1.todos';
+  const MAX_TEXT_LENGTH = 200;
+  const VALID_FILTERS = new Set(['all', 'active', 'done']);
+
+  const dom = {
+    newTodo: document.getElementById('newTodo'),
+    addBtn: document.getElementById('addBtn'),
+    filters: document.getElementById('filters'),
+    statsBar: document.getElementById('statsBar'),
+    list: document.getElementById('todoList'),
+    storageTip: document.getElementById('storageTip')
+  };
+
+  function normalizeText(value) {
+    if (typeof value !== 'string') return '';
+    return value.trim().slice(0, MAX_TEXT_LENGTH);
+  }
+
+  function createId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function isFiniteNumber(value) {
+    return typeof value === 'number' && Number.isFinite(value);
+  }
+
+  function normalizeTodo(item, now) {
+    if (!item || typeof item !== 'object') return null;
+
+    const rawId = typeof item.id === 'string' ? item.id.trim() : '';
+    const id = rawId || createId();
+    const text = normalizeText(item.text);
+    if (!text) return null;
+
+    const done = item.done === true;
+    const createdAt = isFiniteNumber(item.createdAt) ? item.createdAt : now;
+    const updatedAt = isFiniteNumber(item.updatedAt) ? item.updatedAt : createdAt;
+
+    return { id, text, done, createdAt, updatedAt };
+  }
+
+  // ===== 数据层：TodoStore =====
+  const TodoStore = {
+    key: STORAGE_KEY,
+    available: true,
+
+    load() {
+      let storage;
+      let raw;
+      try {
+        storage = window.localStorage;
+        raw = storage.getItem(this.key);
+        this.available = true;
+      } catch (error) {
+        this.available = false;
+        return [];
+      }
+
+      if (raw === null || raw === undefined) return [];
+
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (error) {
+        this.save([]);
+        return [];
+      }
+
+      if (!Array.isArray(parsed)) {
+        this.save([]);
+        return [];
+      }
+
+      const now = Date.now();
+      const seen = new Set();
+      const normalized = [];
+
+      parsed.forEach((item) => {
+        const todo = normalizeTodo(item, now);
+        if (!todo || seen.has(todo.id)) return;
+        seen.add(todo.id);
+        normalized.push(todo);
+      });
+
+      // 将规范化结果写回，修复历史脏数据。
+      this.save(normalized);
+      return normalized;
+    },
+
+    save(todos) {
+      try {
+        const storage = window.localStorage;
+        storage.setItem(this.key, JSON.stringify(todos));
+        this.available = true;
+        return true;
+      } catch (error) {
+        this.available = false;
+        return false;
+      }
+    }
+  };
+
+  // ===== 状态层：AppState =====
+  const state = {
+    todos: TodoStore.load(),
+    filter: 'all',
+    editingId: null,
+    storageAvailable: TodoStore.available
+  };
+
+  function findTodo(id) {
+    return state.todos.find((todo) => todo.id === id) || null;
+  }
+
+  function visibleTodos() {
+    if (state.filter === 'active') return state.todos.filter((todo) => !todo.done);
+    if (state.filter === 'done') return state.todos.filter((todo) => todo.done);
+    return state.todos;
+  }
+
+  function persistAndRender() {
+    state.storageAvailable = TodoStore.save(state.todos);
+    render();
+  }
+
+  function addTodo(rawText) {
+    const text = normalizeText(rawText);
+    if (!text) return false;
+
+    const now = Date.now();
+    state.todos.unshift({
+      id: createId(),
+      text,
+      done: false,
+      createdAt: now,
+      updatedAt: now
+    });
+    state.filter = 'all';
+    state.editingId = null;
+    persistAndRender();
+    return true;
+  }
+
+  function toggleTodo(id) {
+    const todo = findTodo(id);
+    if (!todo) return;
+    todo.done = !todo.done;
+    todo.updatedAt = Date.now();
+    persistAndRender();
+  }
+
+  function startEdit(id) {
+    if (!findTodo(id)) return;
+    state.editingId = id;
+    render();
+  }
+
+  function commitEdit(id, rawText) {
+    if (state.editingId !== id) return;
+
+    const todo = findTodo(id);
+    if (!todo) {
+      state.editingId = null;
+      render();
+      return;
+    }
+
+    const text = normalizeText(rawText);
+    if (text) {
+      todo.text = text;
+      todo.updatedAt = Date.now();
+      state.editingId = null;
+      persistAndRender();
+      return;
+    }
+
+    // 空白内容不保存，仅退出编辑态并恢复原文本。
+    state.editingId = null;
+    render();
+  }
+
+  function cancelEdit() {
+    if (state.editingId === null) return;
+    state.editingId = null;
+    render();
+  }
+
+  function removeTodo(id) {
+    const index = state.todos.findIndex((todo) => todo.id === id);
+    if (index === -1) return;
+    state.todos.splice(index, 1);
+    if (state.editingId === id) state.editingId = null;
+    persistAndRender();
+  }
+
+  function setFilter(filter) {
+    if (!VALID_FILTERS.has(filter)) return;
+    state.filter = filter;
+    state.editingId = null;
+    render();
+  }
+
+  // ===== 视图层：render =====
+  function createActionButton(label, action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-btn' + (action === 'delete' ? ' delete' : '');
+    button.dataset.action = action;
+    button.textContent = label;
+    return button;
+  }
+
+  function createTodoRow(todo) {
+    const li = document.createElement('li');
+    li.className = 'todo-item' + (todo.done ? ' done' : '');
+    li.dataset.id = todo.id;
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = todo.done;
+    checkbox.setAttribute('aria-label', todo.done ? '标记为未完成' : '标记为已完成');
+    if (todo.id === state.editingId) checkbox.disabled = true;
+
+    const editing = todo.id === state.editingId;
+
+    if (editing) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'edit-input';
+      input.value = todo.text;
+      input.maxLength = MAX_TEXT_LENGTH;
+      input.dataset.role = 'edit-input';
+      input.setAttribute('aria-label', '编辑待办内容');
+
+      const actions = document.createElement('div');
+      actions.className = 'todo-actions';
+      actions.appendChild(createActionButton('保存', 'save'));
+      actions.appendChild(createActionButton('取消', 'cancel'));
+
+      li.appendChild(checkbox);
+      li.appendChild(input);
+      li.appendChild(actions);
+      return { li, editInput: input };
+    }
+
+    const text = document.createElement('span');
+    text.className = 'todo-text';
+    text.textContent = todo.text;
+
+    const actions = document.createElement('div');
+    actions.className = 'todo-actions';
+    actions.appendChild(createActionButton('编辑', 'edit'));
+    actions.appendChild(createActionButton('删除', 'delete'));
+
+    li.appendChild(checkbox);
+    li.appendChild(text);
+    li.appendChild(actions);
+    return { li, editInput: null };
+  }
+
+  function renderStorageTip() {
+    if (state.storageAvailable) {
+      dom.storageTip.hidden = true;
+      dom.storageTip.textContent = '';
+      return;
+    }
+    dom.storageTip.hidden = false;
+    dom.storageTip.textContent = '当前浏览器无法保存数据，刷新后可能丢失。';
+  }
+
+  function renderStats() {
+    const total = state.todos.length;
+    const done = state.todos.filter((todo) => todo.done).length;
+    const active = total - done;
+    dom.statsBar.textContent = '共 ' + total + ' 项 · 未完成 ' + active + ' · 已完成 ' + done;
+  }
+
+  function renderFilters() {
+    dom.filters.querySelectorAll('.filter-btn').forEach((button) => {
+      const active = button.dataset.filter === state.filter;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+  }
+
+  function renderEmptyState() {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+
+    const emoji = document.createElement('span');
+    emoji.className = 'emoji';
+    emoji.textContent = '📝';
+
+    const message = document.createElement('p');
+    if (state.todos.length === 0) {
+      message.textContent = '还没有待办事项，先添加一条吧！';
+    } else if (state.filter === 'active') {
+      message.textContent = '没有未完成的待办，真棒！';
+    } else {
+      message.textContent = '还没有已完成的待办。';
+    }
+
+    empty.appendChild(emoji);
+    empty.appendChild(message);
+    dom.list.appendChild(empty);
+  }
+
+  function renderList() {
+    dom.list.replaceChildren();
+
+    const items = visibleTodos();
+    if (items.length === 0) {
+      renderEmptyState();
+      return;
+    }
+
+    let editInputToFocus = null;
+    items.forEach((todo) => {
+      const row = createTodoRow(todo);
+      if (row.editInput) editInputToFocus = row.editInput;
+      dom.list.appendChild(row.li);
+    });
+
+    if (editInputToFocus) {
+      editInputToFocus.focus();
+      editInputToFocus.select();
+    }
+  }
+
+  function render() {
+    renderStorageTip();
+    renderStats();
+    renderFilters();
+    renderList();
+  }
+
+  // ===== 事件层 =====
+  function getClosest(event, selector) {
+    const target = event.target;
+    if (!(target instanceof Element)) return null;
+    return target.closest(selector);
+  }
+
+  function handleAddFromInput() {
+    const added = addTodo(dom.newTodo.value);
+    if (added) {
+      dom.newTodo.value = '';
+      dom.newTodo.focus();
+    }
+  }
+
+  dom.addBtn.addEventListener('click', handleAddFromInput);
+  dom.newTodo.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      handleAddFromInput();
+    }
+  });
+
+  dom.filters.addEventListener('click', (event) => {
+    const button = getClosest(event, '.filter-btn');
+    if (!button) return;
+    setFilter(button.dataset.filter);
+  });
+
+  dom.list.addEventListener('change', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') return;
+    const row = target.closest('.todo-item');
+    if (!row || !row.dataset.id) return;
+    toggleTodo(row.dataset.id);
+  });
+
+  // 避免点击“保存/取消”时先触发输入框 blur 导致重复提交。
+  dom.list.addEventListener('mousedown', (event) => {
+    const button = getClosest(event, 'button[data-action="save"], button[data-action="cancel"]');
+    if (button) event.preventDefault();
+  });
+
+  dom.list.addEventListener('click', (event) => {
+    const button = getClosest(event, 'button[data-action]');
+    if (!button) return;
+    const row = button.closest('.todo-item');
+    if (!row || !row.dataset.id) return;
+
+    const id = row.dataset.id;
+    const action = button.dataset.action;
+
+    if (action === 'edit') {
+      startEdit(id);
+      return;
+    }
+    if (action === 'delete') {
+      removeTodo(id);
+      return;
+    }
+    if (action === 'save') {
+      const input = row.querySelector('.edit-input');
+      commitEdit(id, input ? input.value : '');
+      return;
+    }
+    if (action === 'cancel') {
+      cancelEdit();
+      return;
+    }
+  });
+
+  dom.list.addEventListener('keydown', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.dataset.role !== 'edit-input') return;
+    const row = target.closest('.todo-item');
+    if (!row || !row.dataset.id) return;
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commitEdit(row.dataset.id, target.value);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelEdit();
+    }
+  });
+
+  dom.list.addEventListener('focusout', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.dataset.role !== 'edit-input') return;
+    const row = target.closest('.todo-item');
+    if (!row || !row.dataset.id) return;
+
+    // 键盘 Tab 到同行的保存/取消按钮时，交给按钮 click 处理。
+    const next = event.relatedTarget;
+    if (
+      next instanceof Element &&
+      next.closest('.todo-item') === row &&
+      next.matches('button[data-action="save"], button[data-action="cancel"]')
+    ) {
+      return;
+    }
+
+    commitEdit(row.dataset.id, target.value);
+  });
+
+  // ===== 初始化 =====
+  render();
+})();
+</script>
+</body>
+</html>
