@@ -15,6 +15,17 @@
 
 > 想直接看它产出什么：[`examples/todo-app/`](examples/todo-app/) 是一次真实会话跑出来的完整产物。
 
+## 主流程
+
+从启动到一轮对话落盘的完整实现路径。四条泳道分别是命令行、Agent 运行时、受限工具边界，以及磁盘上的工件与上下文。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/main-flow-dark.svg">
+  <img alt="sdd-agent 主流程：从启动到一轮对话落盘" src="docs/main-flow.svg">
+</picture>
+
+两个容易被忽略的点：**工具写出的工件决定下一轮的阶段**（图中底部那条回边），而不是会话里的状态变量；模型与工具的循环有 `max_rounds` 熔断，而对话历史只在模型给出回答或触发熔断时才一次性提交，中途失败整轮回滚。
+
 ## v5 变更
 
 这一版集中修掉了一轮代码评审暴露的问题，分三类。
