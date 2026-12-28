@@ -1,9 +1,9 @@
-"""压缩较早的对话，始终保留当前 system 与最近六条消息原文。
+"""Summarise older turns, always keeping the system message and the last six verbatim.
 
 @changelog
-| 版本 | 变更说明 | 关联 |
-| v3.0.0 | 兼容工具消息并保护工具调用边界 | REQ: v3 工具循环 TECH: tool_call_id 成对保留 |
-| v1.0.0 | 增加阈值触发的对话摘要压缩 | REQ: 历史压缩 TECH: 中间段摘要与不可变历史副本 |
+| Version | Change | Links |
+| v3.0.0 | Handle tool messages and keep call boundaries intact | REQ: v3 tool loop TECH: tool_call_id pairs preserved |
+| v1.0.0 | Threshold-triggered conversation summarisation | REQ: history compaction TECH: middle-segment summary on an immutable copy |
 /@changelog
 
 @author charleswwu
@@ -25,12 +25,12 @@ _SUMMARY_INSTRUCTIONS = (
 
 
 def estimate_tokens(messages: list[dict[str, Any]]) -> int:
-    """粗估所有消息字段，包括工具调用参数及返回值。"""
+    """Rough estimate over every message field, including tool arguments and results."""
     return math.ceil(sum(len(json.dumps(message, ensure_ascii=False)) for message in messages) / 1.5)
 
 
 def _recent_start(messages: list[dict[str, Any]]) -> int:
-    """保留至少六条，避免裁断 assistant 的 tool_calls 与 tool 回执。"""
+    """Keep at least six, so an assistant's tool_calls is never split from its results."""
     start = max(1, len(messages) - 6)
     while start > 1 and messages[start]["role"] == "tool":
         start -= 1
@@ -42,7 +42,7 @@ def compact_history(
     threshold: int,
     ask_model: Callable[[list[dict[str, Any]]], str],
 ) -> list[dict[str, Any]]:
-    """只压缩早期历史，近期工具调用与结果保持成对。"""
+    """Compact only the early history; recent tool calls stay paired with their results."""
     before = estimate_tokens(messages)
     start = _recent_start(messages)
     middle = messages[1:start]

@@ -1,8 +1,8 @@
-"""skill 元数据、正文与资源三层按需加载；启动不读取正文。
+"""Three-layer lazy skill loading: metadata, body, resources. Startup reads no bodies.
 
 @changelog
-| 版本 | 变更说明 | 关联 |
-| v3.0.0 | 建立 skill 元数据索引与两级按需工具 | REQ: v3 skill 加载 TECH: frontmatter-only 扫描 |
+| Version | Change | Links |
+| v3.0.0 | Skill metadata index plus two lazy-loading tools | REQ: v3 skill loading TECH: frontmatter-only scan |
 /@changelog
 
 @author charleswwu
@@ -27,7 +27,10 @@ SKILL_SCHEMAS = [
 
 
 class SkillsLoader:
-    """只索引 skills/*/skill.md 的名称与描述，不把正文塞进常驻提示词。"""
+    """Index only the name and description from skills/*/skill.md.
+
+    Bodies never enter the always-resident prompt.
+    """
 
     def __init__(self, root: Path):
         self.root = root.absolute()
@@ -54,7 +57,7 @@ class SkillsLoader:
                 self.descriptions[name] = description.strip()
 
     def _metadata(self, directory: Path) -> dict[str, Any]:
-        """只读取 YAML frontmatter 的有限字节，绝不扫描正文。"""
+        """Read a bounded slice of YAML frontmatter and never scan the body."""
         fd = WorkspaceTools(directory)._directory(())
         try:
             file_fd = os.open("skill.md", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
@@ -79,7 +82,7 @@ class SkillsLoader:
             os.close(fd)
 
     def index_prompt(self) -> str:
-        """系统提示词只包含索引，正文必须通过工具显式请求。"""
+        """The system prompt carries the index only; bodies must be requested by tool."""
         if not self.skills:
             return "# 可用技能\n当前没有已索引的 skill。"
         return "# 可用技能（仅名称和描述；需要时使用 load_skill）\n" + "\n".join(
@@ -88,7 +91,7 @@ class SkillsLoader:
         )
 
     def load_skill(self, name: str) -> str:
-        """首次明确请求时才读取 skill.md 正文，不预加载资源。"""
+        """Read the skill.md body on first explicit request; resources stay unloaded."""
         if not isinstance(name, str) or name not in self.skills:
             raise AgentError("未找到该 skill")
         text = WorkspaceTools(self.skills[name]).read_file("skill.md")
@@ -100,7 +103,7 @@ class SkillsLoader:
         return parts[1].strip()
 
     def read_skill_resource(self, name: str, path: str) -> str:
-        """资源只能从选中 skill 的子树读取，不允许借资源入口读取别的 skill。"""
+        """Resources resolve inside the chosen skill only - no reading a sibling skill."""
         if not isinstance(name, str) or name not in self.skills:
             raise AgentError("未找到该 skill")
         if isinstance(path, str) and Path(path).parts == ("skill.md",):
@@ -108,7 +111,7 @@ class SkillsLoader:
         return WorkspaceTools(self.skills[name]).read_file(path)
 
     def execute(self, name: str, raw_arguments: str) -> str:
-        """将模型参数限制为声明过的 skill 工具和字段。"""
+        """Constrain model arguments to the declared skill tools and fields."""
         if name == "load_skill":
             args = _arguments(raw_arguments, {"name"})
             return self.load_skill(args["name"])

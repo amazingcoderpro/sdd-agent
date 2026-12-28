@@ -1,16 +1,17 @@
-"""命令行对话入口：读取本地配置和提示词，维护 REPL 并调用兼容接口。
+"""CLI entry point: load local config and prompts, run the REPL, call the API.
 
-外层负责阶段指令和历史压缩；loop.py 负责每轮消息的成功提交与失败撤回。
+This layer owns stage instructions and history compaction; loop.py owns committing
+a turn on success and rolling it back on failure.
 
 @changelog
-| 版本 | 变更说明 | 关联 |
-| v5.0.0 | 流式输出、建连重试、错误分类、记忆裁剪与 REPL 命令 | REQ: v5 可用性与阶段治理 TECH: on_delta 回调与 AgentError 分流 |
-| v4.1.0 | 校验工作区配置并将文件工具锚定项目根目录 | REQ: v4 安全防御 TECH: 相对路径与可信基目录 |
-| v4.0.0 | 接入模型用量账本和退出汇总 | REQ: v4 token 统计 TECH: 流式 usage 最终快照 |
-| v3.0.0 | 模型工具调用、skill 索引和启动记忆 | REQ: v3 工具与记忆 TECH: tool calling 与受限分发 |
-| v1.3.0 | 按工件注入阶段指令并在请求前压缩历史 | REQ: SDD 五阶段与历史压缩 TECH: stages 与 compaction |
-| v1.2.0 | 增加轮数与工作目录配置并校验 | REQ: SDD-Agent 配置参数 TECH: AgentConfig 与 load_config |
-| v1.1.0 | 适配 Genie 流式对话和错误回滚 | REQ: Genie-hy4flash 接入 TECH: call_model 流式聚合 |
+| Version | Change | Links |
+| v5.0.0 | Streaming output, connect retry, error routing, memory trim, REPL commands | REQ: v5 usability + stage governance TECH: on_delta callback, AgentError routing |
+| v4.1.0 | Validate workspace config and anchor file tools to the project root | REQ: v4 security TECH: relative paths, trusted base dir |
+| v4.0.0 | Model usage ledger and exit summary | REQ: v4 token accounting TECH: final streamed usage snapshot |
+| v3.0.0 | Model tool calling, skill index, startup memory | REQ: v3 tools + memory TECH: tool calling, restricted dispatch |
+| v1.3.0 | Artifact-driven stage instructions, compaction before each request | REQ: SDD stages + history compaction TECH: stages and compaction |
+| v1.2.0 | Configurable, validated round limit and working directory | REQ: SDD-Agent config TECH: AgentConfig and load_config |
+| v1.1.0 | Streaming chat with error rollback | REQ: streaming endpoint TECH: call_model stream aggregation |
 /@changelog
 
 @author charleswwu
@@ -41,10 +42,12 @@ from tools import TOOL_SCHEMAS, WorkspaceTools
 
 
 ROOT = Path(__file__).resolve().parent
-# 记忆整段进入 system 消息，而 system 消息永远不参与历史压缩，必须自己设上限。
+# Memory enters the system message whole, and that message is never compacted, so this
+# cap is the only thing standing between long-term memory and an ever-growing prompt.
 MEMORY_PROMPT_BYTES = 8_192
 _RETRY_DELAYS = (1.0, 2.0)
-# SDK 版本间类名稳定，比 import 具体异常类更不容易因版本差异而失效。
+# Class names are stable across SDK versions, which survives upgrades better than
+# importing the concrete exception types.
 _RETRYABLE_ERROR_NAMES = frozenset({
     "APIConnectionError", "APITimeoutError", "InternalServerError",
     "RateLimitError", "APIConnectionTimeoutError",
@@ -59,7 +62,7 @@ _HELP = """可用命令：
 
 
 class AgentConfig(TypedDict):
-    """模型连接配置及 Agent 运行参数。"""
+    """Model connection settings plus agent runtime parameters."""
 
     base_url: str
     api_key: str
@@ -88,7 +91,7 @@ def _flag(config: dict[str, Any], key: str, default: bool) -> bool:
 
 
 def load_config() -> AgentConfig:
-    """读取并校验配置，为旧配置补齐新增运行参数的默认值。"""
+    """Load and validate config, filling defaults so older config files keep working."""
     path = ROOT / "config.yaml"
     if not path.is_file():
         raise AgentError("找不到 config.yaml：请复制 config.example.yaml 为 config.yaml，并填入自己的 key。")
@@ -138,10 +141,10 @@ def load_config() -> AgentConfig:
 
 
 def trim_memory_for_prompt(memory: str, limit: int = MEMORY_PROMPT_BYTES) -> str:
-    """只把最近的完整记忆条目放进提示词，超出部分明确标注已省略。"""
+    """Inject only the most recent whole entries, marking explicitly what was dropped."""
     if not isinstance(memory, str) or len(memory.encode("utf-8")) <= limit:
         return memory
-    # 条目以 "## " 开头；从最新一条往回收，保证不会把某条记忆拦腰截断。
+    # Entries start with "## ". Walking back from the newest guarantees no memory is cut in half.
     blocks = memory.split("\n## ")
     kept: list[str] = []
     total = 0
@@ -153,13 +156,13 @@ def trim_memory_for_prompt(memory: str, limit: int = MEMORY_PROMPT_BYTES) -> str
         kept.insert(0, block)
         total += size
     if not kept:
-        # 没有可识别的条目结构时退化为按字节保留末尾。
+        # With no recognisable entry structure, fall back to keeping the trailing bytes.
         return "<!-- 更早的记忆已省略 -->\n" + memory.encode("utf-8")[-limit:].decode("utf-8", "ignore")
     return "<!-- 更早的记忆已省略 -->\n" + "\n".join(kept)
 
 
 class StreamPrinter:
-    """把流式增量直接打到终端；None 表示一次模型响应结束。"""
+    """Print streaming deltas straight to the terminal. None signals end of a response."""
 
     def __init__(self) -> None:
         self.active = False
@@ -183,7 +186,7 @@ class StreamPrinter:
 
 
 def _retryable(exc: BaseException) -> bool:
-    """只重试建连阶段的网络类错误；语义错误和越界一律直接失败。"""
+    """Retry network errors during connect only; semantic and boundary errors fail fast."""
     if isinstance(exc, AgentError):
         return False
     return isinstance(exc, (OSError, TimeoutError)) or type(exc).__name__ in _RETRYABLE_ERROR_NAMES
@@ -194,7 +197,7 @@ def call_model(
     tools: list[dict[str, Any]] | None = None, meter: TokenMeter | None = None,
     *, on_delta: Callable[[str | None], None] | None = None,
 ) -> dict[str, Any]:
-    """合并流式文本、工具调用及最后的服务端 usage 快照。"""
+    """Merge streamed text, tool calls, and the final server-side usage snapshot."""
     from openai import OpenAI
 
     text: list[str] = []
@@ -211,8 +214,8 @@ def call_model(
             }
             if tools:
                 params.update({"tools": tools, "tool_choice": "auto"})
-            # 只在建连阶段重试：流一旦开始，服务端可能已计费、也可能已吐出内容，
-            # 重来会造成重复输出和重复计量。
+            # Retry only while connecting. Once the stream starts the server may already have
+            # billed and emitted content, so starting over would duplicate both.
             stream = None
             for attempt in range(retries + 1):
                 try:
@@ -226,7 +229,7 @@ def call_model(
                     time.sleep(delay)
             try:
                 for chunk in stream:
-                    # Genie 可能每帧返回累计 usage；只取最后一次，不能逐帧相加。
+                    # Some servers resend a running usage total each frame; take the last, never sum.
                     chunk_usage = getattr(chunk, "usage", None)
                     if chunk_usage is not None:
                         usage = chunk_usage
@@ -255,7 +258,7 @@ def call_model(
             raise AgentError("模型返回了不完整的工具调用")
         return {"role": "assistant", "content": "".join(text) or None, "tool_calls": ordered}
     finally:
-        # 先让打印方收尾换行，再打印成本行，避免两者挤在同一行。
+        # Let the printer finish its line before the cost line, so they do not collide.
         if emitted and on_delta is not None:
             on_delta(None)
         if meter is not None:
@@ -265,7 +268,7 @@ def call_model(
 def summarize(
     config: AgentConfig, messages: list[dict[str, Any]], meter: TokenMeter | None = None,
 ) -> str:
-    """摘要调用不提供工具也不流式打印，但仍计入本次会话的模型 token。"""
+    """The summary call gets no tools and no streaming, but still counts toward tokens."""
     result = call_model(config, messages, meter=meter)
     if result["tool_calls"] or not result["content"]:
         raise AgentError("模型未返回历史摘要")
@@ -278,7 +281,7 @@ def run_agent_turn(
     meter: TokenMeter | None = None, executor: ExecTools | None = None,
     on_delta: Callable[[str | None], None] | None = None,
 ) -> str:
-    """在原有单轮入口中嵌套工具循环、历史压缩和共用账本。"""
+    """Wrap the tool loop, history compaction and the shared ledger into one turn."""
     def execute_tool(name: str, arguments: str) -> str:
         if name in {"load_skill", "read_skill_resource"}:
             return skills.execute(name, arguments)
@@ -289,7 +292,8 @@ def run_agent_turn(
         return workspace_tools.execute(name, arguments)
 
     def ask_model(history: list[dict[str, Any]], schemas: list[dict[str, Any]]) -> dict[str, Any]:
-        # 没有打印方时保持旧签名，脚本化调用（含离线测试）不受流式改造影响。
+        # Keep the old signature when nobody is printing, so scripted callers (offline tests
+        # included) are untouched by the streaming change.
         if on_delta is None:
             return call_model(config, history, schemas, meter)
         return call_model(config, history, schemas, meter, on_delta=on_delta)
@@ -305,7 +309,7 @@ def run_agent_turn(
 
 
 def _approve(workspace_tools: WorkspaceTools, require_approval: bool) -> None:
-    """给当前阶段的工件盖批准标记；写入仍走受限文件工具。"""
+    """Stamp the current stage's artifact. The write still goes through the restricted tool."""
     state = detect_state(workspace_tools.root, require_approval=require_approval)
     if state.requirement is None:
         print("工作目录里还没有任何 *.prd.md，没有可批准的工件。")
@@ -332,7 +336,8 @@ def main() -> None:
         if not system_prompt:
             raise AgentError("prompts/system.md 不能为空。")
         workspace_tools = WorkspaceTools(ROOT / config["workspace_dir"], base=ROOT)
-        # 用 .get 取新增项：load_config 一定会补齐，但手工构造的配置（含离线测试）不必全量提供。
+        # Use .get for newer keys: load_config always fills them, but a hand-built config
+        # (offline tests included) need not supply every one.
         executor = ExecTools(workspace_tools, allow_exec=config.get("allow_exec", False),
                              timeout=config.get("exec_timeout", 30))
         skills = SkillsLoader(ROOT / "skills")
@@ -415,12 +420,12 @@ def main() -> None:
             _debug()
             continue
         except AgentError as exc:
-            # 这类信息是写给用户看的，原文透出比通用提示有用。
+            # This text was written for a human, so showing it verbatim beats a generic hint.
             print(f"本轮未完成：{exc}")
             _debug()
             continue
         except Exception:
-            # 不展示 SDK 异常或 traceback；密钥、地址和网络是优先排查项。
+            # Do not surface SDK exceptions or tracebacks; key, URL and network come first.
             print("调用模型失败：请检查 config.yaml 中的地址、key 和模型名，以及网络连接后重试。"
                   "（设置 SDD_DEBUG=1 可查看详细堆栈）")
             _debug()
@@ -431,7 +436,7 @@ def main() -> None:
 
 
 def _debug() -> None:
-    """默认不打印堆栈；排查问题时用 SDD_DEBUG=1 打开。"""
+    """No traceback by default; set SDD_DEBUG=1 when diagnosing."""
     if os.environ.get("SDD_DEBUG"):
         traceback.print_exc()
 

@@ -1,12 +1,13 @@
-"""面向用户的可读错误类型，与 SDK / 网络异常区分开。
+"""User-facing error type, kept distinct from SDK and network exceptions.
 
-继承 ValueError 是刻意的：`agent.main()` 的启动段用 `except (OSError, ValueError)`
-捕获配置问题，工具层历史上也抛 ValueError，保持继承关系可以让新类型平滑接入
-而不改动既有的捕获范围。
+Subclassing ValueError is deliberate: the startup block in `agent.main()` catches
+configuration problems with `except (OSError, ValueError)`, and the tool layer has
+always raised ValueError. Keeping that inheritance lets the new type slot in
+without widening any existing except clause.
 
 @changelog
-| 版本 | 变更说明 | 关联 |
-| v5.0.0 | 区分用户可读错误与传输层异常 | REQ: v5 错误分类 TECH: AgentError 继承 ValueError |
+| Version | Change | Links |
+| v5.0.0 | Separate user-readable errors from transport failures | REQ: v5 error routing TECH: AgentError subclasses ValueError |
 /@changelog
 
 @author charleswwu
@@ -14,8 +15,8 @@
 
 
 class AgentError(ValueError):
-    """信息本身对用户有意义、可以原文展示的错误。
+    """An error whose message is meaningful enough to show verbatim.
 
-    与之相对的是 SDK、网络和编程错误：那些只应显示通用提示，细节留给
-    SDD_DEBUG=1 时的 traceback。
+    Everything else - SDK, network and programming errors - gets a generic hint
+    instead, with the detail left to the traceback under SDD_DEBUG=1.
     """

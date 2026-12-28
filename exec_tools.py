@@ -1,19 +1,21 @@
-"""可选的受限子进程执行：默认关闭，开启后只跑白名单命令。
+"""Optional sandboxed subprocess execution: off by default, whitelist only when on.
 
-这是整个项目里唯一会启动子进程的模块。默认 `allow_exec=False`，此时
-`schemas()` 返回空列表——模型连这两个工具的存在都看不到，行为与 v4 完全一致。
+This is the only module in the project that ever spawns a subprocess. With the
+default `allow_exec=False`, `schemas()` returns an empty list - the model cannot
+even see that these tools exist, and behaviour matches v4 exactly.
 
-边界说明（README 同步声明，不夸大）：
-- 不经过 shell：固定 argv 列表，模型只能提供工作区内的相对路径。
-- cwd 锁定在工作区根目录，路径先过 `WorkspaceTools._safe_path`。
-- 最小环境变量，`HOME` 指向一次性临时目录：API key、~/.netrc、用户 site-packages
-  都不会进入子进程。
-- 有超时，并按进程组击杀，避免留下孤儿进程。
-- **不保证网络隔离**：纯 Python 无法可移植地断网。只在信任工作区内容时开启。
+What the boundary actually covers (stated the same way in the README, no overclaim):
+- No shell: fixed argv list, and the model may only supply workspace-relative paths.
+- cwd locked to the workspace root; paths go through `WorkspaceTools._safe_path` first.
+- Minimal environment with `HOME` pointed at a throwaway temp dir, so the API key,
+  ~/.netrc and the user site-packages never reach the child.
+- A timeout enforced by killing the process group, so nothing is orphaned.
+- **Network isolation is NOT claimed**: pure Python cannot portably cut off a child's
+  network. Enable this only when you trust the workspace contents.
 
 @changelog
-| 版本 | 变更说明 | 关联 |
-| v5.0.0 | 增加可选的白名单子进程执行与测试运行 | REQ: v5 验证闭环 TECH: 固定 argv、最小环境与进程组超时 |
+| Version | Change | Links |
+| v5.0.0 | Optional whitelisted subprocess execution and test runs | REQ: v5 verification loop TECH: fixed argv, minimal env, process-group timeout |
 /@changelog
 
 @author charleswwu
@@ -39,7 +41,7 @@ _MAX_TIMEOUT = 300
 
 
 class ExecTools:
-    """只有显式开启后才真正执行；关闭时连工具声明都不下发。"""
+    """Execute only when explicitly enabled; when off, not even the schemas go out."""
 
     def __init__(self, workspace: WorkspaceTools, *, allow_exec: bool = False, timeout: int = 30):
         self.workspace = workspace
@@ -49,7 +51,7 @@ class ExecTools:
         self.timeout = timeout
 
     def schemas(self) -> list[dict[str, Any]]:
-        """关闭时返回空列表，模型无从得知这两个工具存在。"""
+        """Empty list when disabled, so the model has no way to learn these tools exist."""
         return list(EXEC_TOOL_SCHEMAS) if self.allow_exec else []
 
     def _require_enabled(self) -> None:
@@ -57,7 +59,7 @@ class ExecTools:
             raise AgentError("执行功能已关闭：如需运行代码或测试，请在 config.yaml 中设置 allow_exec: true。")
 
     def _environment(self, home: str) -> dict[str, str]:
-        """只保留运行 Python 必需的变量，杜绝把密钥带进子进程。"""
+        """Keep only what Python needs to run, so no credential rides along."""
         return {
             "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
             "HOME": home,
@@ -71,11 +73,11 @@ class ExecTools:
         }
 
     def _run(self, argv: list[str], label: str) -> str:
-        """固定 argv、无 shell、限 cwd、限超时，并按进程组回收。"""
+        """Fixed argv, no shell, locked cwd, bounded timeout, reaped by process group."""
         self._require_enabled()
         with tempfile.TemporaryDirectory() as home:
             try:
-                process = subprocess.Popen(  # noqa: S603 - argv 固定，无 shell
+                process = subprocess.Popen(  # noqa: S603 - argv is fixed, no shell
                     argv,
                     cwd=self.workspace.root,
                     env=self._environment(home),
@@ -107,7 +109,7 @@ class ExecTools:
 
     @staticmethod
     def _kill(process: "subprocess.Popen[str]") -> None:
-        """优先击杀整个进程组，避免子进程自己派生的进程存活。"""
+        """Kill the whole process group first, so anything the child spawned dies too."""
         try:
             os.killpg(os.getpgid(process.pid), signal.SIGKILL)
         except (OSError, AttributeError):
@@ -136,7 +138,7 @@ class ExecTools:
         )
 
     def execute(self, name: str, raw_arguments: str) -> str:
-        """与其它工具一致：只认声明过的名字和字段。"""
+        """Same contract as every other tool: declared names and fields only."""
         if name == "run_script":
             args = _arguments(raw_arguments, {"path"})
             return self.run_script(args["path"])
