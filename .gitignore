@@ -4,6 +4,7 @@ config.yaml
 # 运行时工作目录（示例产物见 examples/）
 workspace/
 workspace1/
+demo-workspace/
 
 # Python
 venv/

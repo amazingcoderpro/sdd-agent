@@ -1,0 +1,33 @@
+name: Bug report
+description: Something behaves differently from what the README or code claims
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Paste the terminal output. Redact your base_url and api_key.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and where that expectation comes from
+      description: A README line, a docstring, a test name — anything that made you expect otherwise.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: >
+        Steps, ideally offline. If it needs a model, say which endpoint and model.
+        `SDD_DEBUG=1` prints the traceback.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Python version and commit
+      placeholder: "3.12.5 / e85cc24"

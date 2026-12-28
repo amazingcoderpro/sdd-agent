@@ -1,0 +1,7 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Design question or proposal
+    url: https://github.com/amazingcoderpro/sdd-agent/discussions
+    about: >
+      Adding a tool, a dependency, or an abstraction? Start here — see CONTRIBUTING.md
+      for what needs a conversation before code.

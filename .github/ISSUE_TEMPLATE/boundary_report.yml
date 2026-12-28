@@ -1,0 +1,24 @@
+name: Security boundary escape
+description: A tool reached outside the workspace, followed a link, or ran something it shouldn't
+labels: ["security", "boundary"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        This is a demo project with no production users, so there's no embargo process —
+        a public issue with a reproduction is the fastest path to a fix.
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Ideally a failing test against `tools.py` or `exec_tools.py`.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: reached
+    attributes:
+      label: What was reached or executed
+      description: Which file outside the workspace was read/written, or what ran.
+    validations:
+      required: true
