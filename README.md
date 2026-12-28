@@ -123,14 +123,21 @@ python agent.py
 ```markdown
 ---
 name: prd-review
-description: 评审需求文档的完整性与可验收性
+description: 评审需求文档（*.prd.md）的完整性与可验收性，给出逐条修改意见
 ---
 正文写在结束标记之后，启动时不会被读取。
 ```
 
-启动只扫 frontmatter（最多 16KB），把名称和描述放进系统提示词；正文要等模型显式调用 `load_skill` 才读；模板和示例再由 `read_skill_resource` 按需取。内置两个：
+启动只扫 frontmatter（最多 16KB），把名称和描述放进系统提示词；正文要等模型显式调用 `load_skill({"name":"prd-review"})` 才读；模板和示例再由 `read_skill_resource` 按需取——路径是**相对该 skill 目录**的：
 
-- **`prd-review`** —— 评审 PRD，配套 `examples/checklist.md` 检查清单（用来演示资源读取这条路径）。
+```jsonc
+read_skill_resource({"name": "prd-review", "path": "examples/checklist.md"})
+// 实际读到 skills/prd-review/examples/checklist.md
+```
+
+内置两个：
+
+- **`prd-review`** —— 评审 PRD，配套 `examples/checklist.md` 检查清单（专门用来演示资源读取这条路径）。
 - **`code-verify`** —— 验证阶段的做法与 `verify.md` 的结构。
 
 新增或修改 skill 后需重启刷新索引。skill 是工作材料，不是权限授予——它无法扩展工具白名单。
