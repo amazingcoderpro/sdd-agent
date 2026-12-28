@@ -26,6 +26,17 @@
 
 两个容易被忽略的点：**工具写出的工件决定下一轮的阶段**（图中底部那条回边），而不是会话里的状态变量；模型与工具的循环有 `max_rounds` 熔断，而对话历史只在模型给出回答或触发熔断时才一次性提交，中途失败整轮回滚。
 
+### 分步讲解（自动播放）
+
+12 个节拍走完上面这张图，镜头跟着当前步骤移动。纯 CSS 动画，在 GitHub 页面上直接播放，不需要点开任何东西。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/main-flow-story-dark.svg">
+  <img alt="sdd-agent 主流程分步讲解：启动装配 → 阶段判定 → 模型与工具循环 → 工件落盘" src="docs/main-flow-story.svg">
+</picture>
+
+想自己点着看：[`docs/main-flow.html`](docs/main-flow.html) 是自包含的交互版（单文件、无外链），可以点节点跳到对应源码行、搜索、聚焦某条路径、切换明暗与播放。GitHub 上直接点开只会显示源码，用 [htmlpreview](https://htmlpreview.github.io/?https://raw.githubusercontent.com/amazingcoderpro/sdd-agent/main/docs/main-flow.html) 打开，或者 clone 之后用浏览器打开即可。
+
 ## v5 变更
 
 这一版集中修掉了一轮代码评审暴露的问题，分三类。
