@@ -421,7 +421,7 @@ class SDKIntegrationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "prompts").mkdir()
-            (root / "prompts/system.md").write_text("你是 sdd-site-agent。")
+            (root / "prompts/system.md").write_text("你是 sdd-agent。")
             directory = root / "skills" / "review"
             directory.mkdir(parents=True)
             (directory / "skill.md").write_text("---\nname: review\ndescription: 检查代码\n---\n隐藏的正文")

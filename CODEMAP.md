@@ -1,4 +1,4 @@
-# CODEMAP · sdd-site-agent
+# CODEMAP · sdd-agent
 
 > 代码地图根索引。每项功能的详页在 [`docs/code-map/`](docs/code-map/)。
 >
